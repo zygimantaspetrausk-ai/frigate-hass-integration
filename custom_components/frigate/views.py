@@ -416,7 +416,7 @@ class NotificationsProxyView(FrigateProxyView):
         """Determine whether to permit a request."""
 
         is_notification_proxy_enabled = bool(
-            config_entry.options.get(CONF_NOTIFICATION_PROXY_ENABLE, True)
+            config_entry.options.get(CONF_NOTIFICATION_PROXY_ENABLE, False)
         )
 
         # If proxy is disabled, immediately reject
@@ -429,7 +429,7 @@ class NotificationsProxyView(FrigateProxyView):
 
         # If request is not authenticated, check whether it is expired.
         notification_expiration_seconds = int(
-            config_entry.options.get(CONF_NOTIFICATION_PROXY_EXPIRE_AFTER_SECONDS, 0)
+            config_entry.options.get(CONF_NOTIFICATION_PROXY_EXPIRE_AFTER_SECONDS, 3600)
         )
 
         # If notification events never expire, immediately permit.

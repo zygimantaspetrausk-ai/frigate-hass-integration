@@ -217,7 +217,7 @@ class FrigateOptionsFlowHandler(config_entries.OptionsFlow):
                 CONF_NOTIFICATION_PROXY_ENABLE,
                 default=self._config_entry.options.get(
                     CONF_NOTIFICATION_PROXY_ENABLE,
-                    True,
+                    False,  # Mūsų namai: neautentifikuotos nuorodos – tik įjungus sąmoningai
                 ),
             ): bool,
             vol.Optional(
@@ -231,7 +231,7 @@ class FrigateOptionsFlowHandler(config_entries.OptionsFlow):
                 CONF_NOTIFICATION_PROXY_EXPIRE_AFTER_SECONDS,
                 default=self._config_entry.options.get(
                     CONF_NOTIFICATION_PROXY_EXPIRE_AFTER_SECONDS,
-                    0,
+                    3600,  # Mūsų namai: jei įjungta – nuoroda galioja 1 val.
                 ),
             ): All(int, Range(min=0)),
         }
