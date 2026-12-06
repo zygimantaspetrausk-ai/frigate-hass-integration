@@ -45,6 +45,7 @@ from homeassistant.components.camera import (
     StreamType,
     async_get_image,
     async_get_stream_source,
+    get_camera_from_entity_id,
 )
 from homeassistant.components.websocket_api.const import TYPE_RESULT
 from homeassistant.const import ATTR_ENTITY_ID
@@ -83,14 +84,16 @@ async def test_frigate_camera_setup(
     assert entity_state
     assert entity_state.state == "streaming"
     assert entity_state.attributes["supported_features"] == 2
-    assert entity_state.attributes["frontend_stream_type"] == StreamType.HLS
+    assert get_camera_from_entity_id(
+        hass, TEST_CAMERA_FRONT_DOOR_ENTITY_ID
+    ).camera_capabilities.frontend_stream_types == {StreamType.HLS}
 
     source = await async_get_stream_source(hass, TEST_CAMERA_FRONT_DOOR_ENTITY_ID)
     assert source
     assert source == "rtsp://example.com:8554/front_door"
 
     aioclient_mock.get(
-        "http://example.com/api/front_door/latest.jpg?h=277",
+        "http://example.com/api/front_door/latest.jpg?height=277",
         content=b"data-277",
     )
 
@@ -116,14 +119,16 @@ async def test_frigate_camera_setup_birdseye(
     assert entity_state
     assert entity_state.state == "streaming"
     assert entity_state.attributes["supported_features"] == 2
-    assert entity_state.attributes["frontend_stream_type"] == StreamType.HLS
+    assert get_camera_from_entity_id(
+        hass, TEST_CAMERA_BIRDSEYE_ENTITY_ID
+    ).camera_capabilities.frontend_stream_types == {StreamType.HLS}
 
     source = await async_get_stream_source(hass, TEST_CAMERA_BIRDSEYE_ENTITY_ID)
     assert source
     assert source == "rtsp://example.com:8554/birdseye"
 
     aioclient_mock.get(
-        "http://example.com/api/birdseye/latest.jpg?h=299",
+        "http://example.com/api/birdseye/latest.jpg?height=299",
         content=b"data-299",
     )
 
@@ -154,14 +159,16 @@ async def test_frigate_camera_setup_webrtc(
     assert entity_state
     assert entity_state.state == "streaming"
     assert entity_state.attributes["supported_features"] == 2
-    assert entity_state.attributes["frontend_stream_type"] == StreamType.WEB_RTC
+    assert get_camera_from_entity_id(
+        hass, TEST_CAMERA_FRONT_DOOR_ENTITY_ID
+    ).camera_capabilities.frontend_stream_types == {StreamType.WEB_RTC}
 
     source = await async_get_stream_source(hass, TEST_CAMERA_FRONT_DOOR_ENTITY_ID)
     assert source
     assert source == "rtsp://example.com:8554/front_door"
 
     aioclient_mock.get(
-        "http://example.com/api/front_door/latest.jpg?h=277",
+        "http://example.com/api/front_door/latest.jpg?height=277",
         content=b"data-277",
     )
 
@@ -246,14 +253,16 @@ async def test_frigate_camera_setup_birdseye_webrtc(
     assert entity_state
     assert entity_state.state == "streaming"
     assert entity_state.attributes["supported_features"] == 2
-    assert entity_state.attributes["frontend_stream_type"] == StreamType.WEB_RTC
+    assert get_camera_from_entity_id(
+        hass, TEST_CAMERA_BIRDSEYE_ENTITY_ID
+    ).camera_capabilities.frontend_stream_types == {StreamType.WEB_RTC}
 
     source = await async_get_stream_source(hass, TEST_CAMERA_BIRDSEYE_ENTITY_ID)
     assert source
     assert source == "rtsp://example.com:8554/birdseye"
 
     aioclient_mock.get(
-        "http://example.com/api/birdseye/latest.jpg?h=299",
+        "http://example.com/api/birdseye/latest.jpg?height=299",
         content=b"data-299",
     )
 
@@ -334,7 +343,7 @@ async def test_frigate_camera_image_height(
     await setup_mock_frigate_config_entry(hass, client=client)
 
     aioclient_mock.get(
-        "http://example.com/api/front_door/latest.jpg?h=1000",
+        "http://example.com/api/front_door/latest.jpg?height=1000",
         content=b"data-1000",
     )
 
@@ -353,6 +362,38 @@ async def test_frigate_camera_image_height(
     assert image.content == b"data-no-height"
 
 
+@pytest.mark.parametrize(
+    "camera,entity_id",
+    [
+        ("front_door", TEST_CAMERA_FRONT_DOOR_ENTITY_ID),
+        ("birdseye", TEST_CAMERA_BIRDSEYE_ENTITY_ID),
+    ],
+)
+async def test_frigate_camera_image_height_before_0_15(
+    hass: HomeAssistant,
+    aioclient_mock: Any,
+    camera: str,
+    entity_id: str,
+) -> None:
+    """Ensure Frigate before 0.15 is sent the h parameter."""
+
+    config: dict[str, Any] = copy.deepcopy(TEST_CONFIG)
+    config["version"] = "0.14.1"
+    config["birdseye"] = {"restream": True}
+    client = create_mock_frigate_client()
+    client.async_get_config = AsyncMock(return_value=config)
+    await setup_mock_frigate_config_entry(hass, client=client)
+
+    aioclient_mock.get(
+        f"http://example.com/api/{camera}/latest.jpg?h=1000",
+        content=b"data-1000",
+    )
+
+    image = await async_get_image(hass, entity_id, height=1000)
+    assert image
+    assert image.content == b"data-1000"
+
+
 async def test_frigate_camera_birdseye_image_height(
     hass: HomeAssistant,
     aioclient_mock: Any,
@@ -366,7 +407,7 @@ async def test_frigate_camera_birdseye_image_height(
     await setup_mock_frigate_config_entry(hass, client=client)
 
     aioclient_mock.get(
-        "http://example.com/api/birdseye/latest.jpg?h=1000",
+        "http://example.com/api/birdseye/latest.jpg?height=1000",
         content=b"data-1000",
     )
 

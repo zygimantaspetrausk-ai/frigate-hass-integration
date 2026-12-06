@@ -68,6 +68,7 @@ DRILLDOWN_BASE: dict[str, Any] = {
     "media_content_type": "video",
     "can_play": False,
     "can_expand": True,
+    "can_search": False,
     "children_media_class": "directory",
     "thumbnail": None,
 }
@@ -150,6 +151,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
         "media_content_id": "media-source://frigate",
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "video",
         "thumbnail": None,
         "not_shown": 0,
@@ -164,6 +166,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "video",
                 "thumbnail": None,
             },
@@ -177,6 +180,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "movie",
                 "thumbnail": None,
             },
@@ -190,6 +194,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "image",
                 "thumbnail": None,
             },
@@ -202,6 +207,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "video",
                 "thumbnail": None,
             },
@@ -214,6 +220,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "movie",
                 "thumbnail": None,
             },
@@ -227,6 +234,7 @@ async def test_async_browse_media_root(hass: HomeAssistant) -> None:
                 ),
                 "can_play": False,
                 "can_expand": True,
+                "can_search": False,
                 "children_media_class": "image",
                 "thumbnail": None,
             },
@@ -354,6 +362,7 @@ async def test_async_browse_media_clip_search_drilldown(
         ),
         "can_play": True,
         "can_expand": False,
+        "can_search": False,
         "children_media_class": None,
         "thumbnail": f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/thumbnail/1623454583.525913-y14xk9",
         "title": "2021-06-11 23:36:23 [8s, Person 72%]",
@@ -664,20 +673,44 @@ async def test_async_resolve_media(
         target_media_player="media_player.kitchen",
     )
 
-    # Convert from HA local timezone to UTC.
+    # The hour is in HA's local timezone; it is requested by timestamp.
     info = await system_info.async_get_system_info(hass)
-    date = datetime.datetime(2021, 5, 30, 15, 46, 8, 0, datetime.timezone.utc) - (
-        datetime.datetime.now(
-            await async_get_time_zone(info.get("timezone", "utc"))
-        ).utcoffset()
-        or datetime.timedelta()
+    start = int(
+        datetime.datetime(
+            2021,
+            5,
+            30,
+            15,
+            tzinfo=await async_get_time_zone(info.get("timezone", "utc")),
+        ).timestamp()
     )
 
     assert media == PlayMedia(
         url=(
-            f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/vod/"
-            + date.strftime("%Y-%m/%d/%H")
-            + "/front_door/utc/index.m3u8"
+            f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/vod/front_door"
+            f"/start/{start}/end/{start + 3600}/index.m3u8"
+        ),
+        mime_type="application/x-mpegURL",
+    )
+
+    # A half-hour timezone: 15:00-16:00 IST is 09:30-10:30 UTC, which no whole
+    # UTC hour covers.
+    await hass.config.async_set_time_zone("Asia/Kolkata")
+    media = await media_source.async_resolve_media(
+        hass,
+        (
+            f"{const.URI_SCHEME}{DOMAIN}/{TEST_FRIGATE_INSTANCE_ID}"
+            "/recordings/front_door/2021-05-30/15/46.08.mp4"
+        ),
+        target_media_player="media_player.kitchen",
+    )
+    start = int(
+        datetime.datetime(2021, 5, 30, 9, 30, tzinfo=datetime.timezone.utc).timestamp()
+    )
+    assert media == PlayMedia(
+        url=(
+            f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/vod/front_door"
+            f"/start/{start}/end/{start + 3600}/index.m3u8"
         ),
         mime_type="application/x-mpegURL",
     )
@@ -776,12 +809,14 @@ async def test_async_browse_media_recordings_root(
         ),
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "directory",
         "thumbnail": None,
         "not_shown": 0,
         "children": [
             {
                 "can_expand": True,
+                "can_search": False,
                 "can_play": False,
                 "children_media_class": "directory",
                 "media_class": "directory",
@@ -835,12 +870,14 @@ async def test_async_browse_media_recordings_root(
         ),
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "directory",
         "thumbnail": None,
         "not_shown": 0,
         "children": [
             {
                 "can_expand": True,
+                "can_search": False,
                 "can_play": False,
                 "children_media_class": "directory",
                 "media_class": "directory",
@@ -873,12 +910,14 @@ async def test_async_browse_media_recordings_root(
         ),
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "directory",
         "thumbnail": None,
         "not_shown": 0,
         "children": [
             {
                 "can_expand": False,
+                "can_search": False,
                 "can_play": True,
                 "children_media_class": None,
                 "media_class": "movie",
@@ -892,6 +931,7 @@ async def test_async_browse_media_recordings_root(
             },
             {
                 "can_expand": False,
+                "can_search": False,
                 "can_play": True,
                 "children_media_class": None,
                 "media_class": "movie",
@@ -1307,6 +1347,7 @@ async def test_snapshots(hass: HomeAssistant) -> None:
         "media_content_type": "image",
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "image",
         "thumbnail": None,
         "not_shown": 0,
@@ -1318,6 +1359,7 @@ async def test_snapshots(hass: HomeAssistant) -> None:
                 "media_content_id": "media-source://frigate/frigate_client_id/event/snapshots/front_door/1622764801.555377-55xy6j",
                 "can_play": False,
                 "can_expand": False,
+                "can_search": False,
                 "children_media_class": None,
                 "thumbnail": f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/thumbnail/1622764801.555377-55xy6j",
                 "frigate": {
@@ -1349,6 +1391,7 @@ async def test_snapshots(hass: HomeAssistant) -> None:
         sub_labels=None,
         zones=None,
         limit=50,
+        has_clip=None,
         has_snapshot=True,
     )
 
@@ -1425,6 +1468,7 @@ async def test_in_progress_event(hass: HomeAssistant) -> None:
         "media_content_type": "image",
         "can_play": False,
         "can_expand": True,
+        "can_search": False,
         "children_media_class": "image",
         "thumbnail": None,
         "not_shown": 0,
@@ -1438,6 +1482,7 @@ async def test_in_progress_event(hass: HomeAssistant) -> None:
                 "media_content_id": "media-source://frigate/frigate_client_id/event/snapshots/front_door/1622764820.555377-55xy6j",
                 "can_play": False,
                 "can_expand": False,
+                "can_search": False,
                 "children_media_class": None,
                 "thumbnail": f"/api/frigate/{TEST_FRIGATE_INSTANCE_ID}/thumbnail/1622764820.555377-55xy6j",
                 "frigate": {
